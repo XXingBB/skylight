@@ -150,6 +150,16 @@ impl App {
                 let apps = self.notices.choices();
                 let mut rows = vec![];
                 for (app, on) in apps {
+                    if notices::is_wechat(&app) {
+                        let row = Row::new(tr("WeChat"), End::Switch(on), Pick::App(app.clone()));
+                        let note = if on {
+                            tr("Reads taskbar alerts and pop-up names locally, never message text")
+                        } else {
+                            tr("Shows who messaged on WeChat, never the message")
+                        };
+                        rows.push(row.note(note.into()));
+                        continue;
+                    }
                     let row = Row::new(&app, End::Switch(on), Pick::App(app.clone()));
                     if !notices::chat(&app) {
                         rows.push(row);

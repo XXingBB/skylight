@@ -26,6 +26,12 @@ pub struct Notice {
 
 /// The chat app that is offered by name.
 pub const CHAT: &str = "Telegram";
+/// WeChat is offered by its stable config key and drawn with its own name.
+pub const WECHAT: &str = "WeChat";
+
+pub fn is_wechat(app: &str) -> bool {
+    app.eq_ignore_ascii_case(WECHAT) || app == "微信" || app.eq_ignore_ascii_case("Weixin")
+}
 
 /// True for a chat app, by its id or name. What people write there is not
 /// shown, only who wrote.
@@ -62,7 +68,30 @@ pub struct Notices(Arc<(Mutex<Shared>, Condvar)>);
 impl Notices {
     pub fn allow(&self, apps: Vec<String>) {
         self.0 .0.lock().unwrap().allowed = apps;
-        self.0 .1.notify_one();
+        self.0 .1.notify_all();
+    }
+
+    /// Whether `app` is in the picked list right now (used by the WeChat pop-up watcher).
+    #[cfg(windows)]
+    pub fn enabled(&self, app: &str) -> bool {
+        picked(&self.0 .0.lock().unwrap().allowed, app)
+    }
+
+    /// Adds an app to those offered in settings without picking it.
+    #[cfg(windows)]
+    pub fn offer(&self, app: &str) {
+        let mut s = self.0 .0.lock().unwrap();
+        if !s.apps.iter().any(|a| a.eq_ignore_ascii_case(app)) {
+            s.apps.push(app.into());
+        }
+    }
+
+    /// Waits until settings change or `d` passes.
+    #[cfg(windows)]
+    pub fn wait_change(&self, d: std::time::Duration) {
+        let (lock, wake) = &*self.0;
+        let s = lock.lock().unwrap();
+        let _ = wake.wait_timeout(s, d);
     }
 
     /// Picked and recently seen apps, sorted, each with whether it is picked.
@@ -85,7 +114,7 @@ fn choices(s: &Shared) -> Vec<(String, bool)> {
 
 /// The chat app counts as one, since its name depends on where it came from.
 fn picked(allowed: &[String], app: &str) -> bool {
-    allowed.iter().any(|a| a.to_lowercase() == app.to_lowercase() || (chat(a) && chat(app)))
+    allowed.iter().any(|a| a.to_lowercase() == app.to_lowercase() || (chat(a) && chat(app)) || (is_wechat(a) && is_wechat(app)))
 }
 
 #[cfg(test)]

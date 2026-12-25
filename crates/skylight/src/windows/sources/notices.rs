@@ -12,6 +12,8 @@ use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 use windows::UI::Notifications::Management::UserNotificationListener;
 use windows::UI::Notifications::{KnownNotificationBindings, NotificationKinds, UserNotification};
 
+mod wechat;
+
 /// The chat app is offered before it ever sent anything, if it is installed.
 /// This is its id and the kind of link it opens.
 const KNOWN: (&str, &str) = ("Telegram.TelegramDesktop", "tg");
@@ -29,6 +31,7 @@ impl Notices {
             unsafe { let _ = CoInitializeEx(None, COINIT_MULTITHREADED); }
             let _ = watch(&shared, side);
         });
+        wechat::start(&me, side);
         me
     }
 }
